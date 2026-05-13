@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cisco VC Configuration Selector — DataVox</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a0a; color: #f0f0f0; font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; line-height: 1.6; }
+
+  .header { background: #111; border-bottom: 3px solid #cc0000; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; }
+  .header img { height: 44px; width: auto; display: block; }
+
+  /* ── Global toolbar — always visible top-right ── */
+  .global-toolbar { display: flex; align-items: center; gap: 10px; }
+  .btn-outline { background: none; border: 1px solid #2a2a2a; color: #777; border-radius: 4px; padding: 7px 14px; font-size: 12px; cursor: pointer; transition: border-color 0.15s, color 0.15s; white-space: nowrap; }
+  .btn-outline:hover { border-color: #cc0000; color: #fff; }
+  .btn-red { background: #cc0000; border: 1px solid #cc0000; color: #fff; border-radius: 4px; padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background 0.15s; }
+  .btn-red:hover { background: #aa0000; }
+  .btn-red:disabled { background: #3a1010; border-color: #3a1010; color: #663333; cursor: not-allowed; }
+  .btn-red:disabled:hover { background: #3a1010; }
+
+  /* completion pill */
+  .completion-pill {
+    font-size: 11px; color: #666; background: #1a1a1a;
+    border: 1px solid #2a2a2a; border-radius: 20px;
+    padding: 3px 10px; white-space: nowrap;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .completion-pill.ready { color: #4caf7d; border-color: #2a5a3a; }
+
+  .hero { background: #0e0e0e; border-bottom: 1px solid #1e1e1e; padding: 24px 32px; }
+  .hero h1 { font-size: 26px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+  .hero h1 span { color: #cc0000; }
+  .hero p { color: #999; font-size: 14px; margin-top: 6px; max-width: 700px; }
+
+  .nav-tabs { background: #111; border-bottom: 1px solid #1e1e1e; padding: 0 32px; display: flex; gap: 2px; overflow-x: auto; }
+  .tab-btn { background: none; border: none; border-bottom: 3px solid transparent; color: #777; cursor: pointer; font-size: 13px; font-weight: 500; padding: 13px 16px 10px; transition: color 0.15s, border-color 0.15s; white-space: nowrap; }
+  .tab-btn:hover { color: #ccc; }
+  .tab-btn.active { color: #fff; border-bottom-color: #cc0000; }
+
+  .content { padding: 28px 32px; max-width: 1080px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .section-title { font-size: 17px; font-weight: 700; color: #fff; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: #222; }
+  .section-sub { color: #777; font-size: 13px; margin-bottom: 22px; }
+
+  .callout { background: #161616; border-left: 4px solid #cc0000; border-radius: 0 5px 5px 0; padding: 12px 16px; margin-bottom: 22px; color: #bbb; font-size: 13px; }
+  .callout strong { color: #fff; }
+
+  /* ── Mode Selector ── */
+  .mode-selector { margin-bottom: 32px; }
+  .mode-selector-label { font-size: 12px; font-weight: 700; color: #cc0000; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 12px; }
+  .mode-cards { display: flex; gap: 12px; flex-wrap: wrap; }
+  .mode-card {
+    flex: 1; min-width: 180px; max-width: 260px;
+    background: #141414; border: 2px solid #252525; border-radius: 6px;
+    padding: 14px 16px; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .mode-card:hover { border-color: #555; background: #181818; }
+  .mode-card.selected { border-color: #cc0000; background: #1a0a0a; }
+  .mode-card.selected::after {
+    content: '\2713';
+    position: absolute; top: 10px; right: 12px;
+    background: #cc0000; color: #fff;
+    width: 18px; height: 18px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    line-height: 18px; text-align: center;
+  }
+  .mode-card-name { color: #fff; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .mode-card-desc { color: #666; font-size: 12px; line-height: 1.5; }
+  .mode-card.selected .mode-card-name { color: #ff8888; }
+  .mode-card.selected .mode-card-desc { color: #999; }
+  .mode-result {
+    display: none; margin-top: 16px;
+    background: #1a0a0a; border: 1px solid #cc0000; border-radius: 5px; padding: 14px 18px;
+  }
+  .mode-result.visible { display: block; }
+  .mode-result-title { color: #ff8888; font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+  .mode-result-body { color: #bbb; font-size: 13px; line-height: 1.6; }
+
+  /* ── Discovery ── */
+  .disc-group { margin-bottom: 30px; }
+  .disc-group-title { font-size: 12px; font-weight: 700; color: #cc0000; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #1e1e1e; }
+  .disc-table { width: 100%; border-collapse: collapse; }
+  .disc-table th { background: #161616; color: #666; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 8px 14px; text-align: left; border-bottom: 1px solid #252525; }
+  .disc-table td { padding: 11px 14px; border-bottom: 1px solid #1a1a1a; vertical-align: top; }
+  .disc-table tr:hover td { background: #141414; }
+  .disc-table .q-text { color: #eee; font-weight: 500; font-size: 13px; }
+  .disc-table .q-hint { color: #555; font-size: 13px; margin-top: 3px; font-style: italic; }
+  .ans-input { background: #1a1a1a; border: 1px solid #252525; border-radius: 4px; color: #ccc; font-size: 13px; padding: 6px 10px; width: 100%; resize: vertical; min-height: 34px; font-family: inherit; }
+  .ans-input:focus { outline: none; border-color: #cc0000; background: #1c1212; }
+  .ans-select { background: #1a1a1a; border: 1px solid #252525; border-radius: 4px; color: #ccc; font-size: 13px; padding: 6px 10px; width: 100%; cursor: pointer; }
+  .ans-select:focus { outline: none; border-color: #cc0000; }
+  .col-q { width: 46%; }
+  .col-a { width: 54%; }
+
+  /* ── Decision Table ── */
+  .decision-table { width: 100%; border-collapse: collapse; margin-bottom: 22px; }
+  .decision-table th { background: #161616; color: #777; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 14px; text-align: left; border-bottom: 2px solid #cc0000; }
+  .decision-table td { padding: 11px 14px; border-bottom: 1px solid #1a1a1a; vertical-align: top; font-size: 13px; color: #bbb; }
+  .decision-table tr:hover td { background: #141414; }
+  .decision-table .scenario { color: #fff; font-weight: 600; font-size: 13px; }
+  .mode-badge { display: inline-block; background: #1a0000; border: 1px solid #cc0000; color: #ff7777; border-radius: 4px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+  /* ── Feature Matrix ── */
+  .matrix-wrapper { overflow-x: auto; margin-bottom: 22px; }
+  .matrix-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+  .matrix-table th { background: #161616; color: #fff; font-size: 12px; font-weight: 600; padding: 10px 14px; text-align: center; border-bottom: 2px solid #2a2a2a; white-space: nowrap; }
+  .matrix-table th:first-child { text-align: left; background: #111; }
+  .matrix-table th.col-active { background: #1a0000; border-bottom-color: #cc0000; }
+  .matrix-table td { padding: 9px 14px; border-bottom: 1px solid #1a1a1a; font-size: 13px; }
+  .matrix-table tr:hover td { background: #141414; }
+  .matrix-table .feat-name { color: #ddd; }
+  .matrix-table .feat-group { background: #141414; color: #cc0000; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 6px 14px; }
+  .cell-yes { text-align: center; color: #4caf7d; font-weight: 700; font-size: 16px; }
+  .cell-no  { text-align: center; color: #444; font-size: 16px; }
+  .cell-part { text-align: center; color: #e8a838; font-weight: 600; font-size: 12px; }
+  .cell-na { text-align: center; color: #3a3a3a; font-size: 12px; }
+  .matrix-table td.hl, .matrix-table th.hl { background: #1a0800 !important; border-left: 2px solid #cc0000; border-right: 2px solid #cc0000; }
+
+  /* ── License Table ── */
+  .license-table { width: 100%; border-collapse: collapse; margin-bottom: 22px; }
+  .license-table th { background: #161616; color: #777; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; padding: 10px 14px; border-bottom: 1px solid #2a2a2a; }
+  .license-table th.pro-col { background: #1a0000; border-bottom-color: #cc0000; color: #fff; }
+  .license-table td { padding: 9px 14px; border-bottom: 1px solid #1a1a1a; font-size: 13px; color: #bbb; }
+  .license-table .feat-cat { background: #141414; color: #cc0000; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 7px 14px; border-bottom: 1px solid #222; }
+  .license-table tr:not(.cat-row):hover td { background: #141414; }
+
+  .legend { display: flex; gap: 20px; margin-bottom: 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #777; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; }
+  .legend-dot.yes { background: #4caf7d; }
+  .legend-dot.no  { background: #333; }
+  .legend-dot.part { background: #e8a838; }
+
+  /* ── Print ── */
+  @media print {
+    .nav-tabs, .global-toolbar, #tab-features, #tab-license { display: none !important; }
+    #tab-discovery, #tab-decision { display: block !important; }
+    #tab-decision { page-break-before: always; }
+    body { background: #fff; color: #000; font-size: 12px; }
+    .header { background: #fff; border-bottom: 3px solid #cc0000; padding: 12px 32px; justify-content: flex-start; }
+    .hero { background: #f5f5f5; border-bottom: 1px solid #ccc; padding: 16px 32px; }
+    .hero h1 { color: #000; font-size: 20px; }
+    .hero h1 span { color: #cc0000; }
+    .hero p { color: #444; }
+    .callout { background: #f5f5f5; border-left: 4px solid #cc0000; color: #333; }
+    .callout strong { color: #000; }
+    .disc-group-title { color: #cc0000; border-bottom: 1px solid #ccc; }
+    .disc-table th { background: #eee; color: #333; border-bottom: 1px solid #ccc; }
+    .disc-table td { border-bottom: 1px solid #e0e0e0; }
+    .disc-table tr:hover td { background: none; }
+    .disc-table .q-text { color: #000; }
+    .disc-table .q-hint { color: #666; }
+    .ans-select, .ans-input { background: #f9f9f9; border: 1px solid #ccc; color: #000; }
+    .section-title { color: #000; }
+    .section-title::after { background: #ccc; }
+    .section-sub { color: #555; }
+    .mode-selector-label { color: #cc0000; }
+    .mode-card { background: #f5f5f5; border: 1px solid #ccc; }
+    .mode-card.selected { border: 2px solid #cc0000; background: #fff0f0; }
+    .mode-card-name { color: #000; }
+    .mode-card-desc { color: #555; }
+    .mode-card.selected .mode-card-name { color: #cc0000; }
+    .mode-result { background: #fff0f0; border: 1px solid #cc0000; }
+    .mode-result-title { color: #cc0000; }
+    .mode-result-body { color: #333; }
+    .decision-table th { background: #eee; color: #333; border-bottom: 2px solid #cc0000; }
+    .decision-table td { color: #333; border-bottom: 1px solid #e0e0e0; }
+    .decision-table .scenario { color: #000; }
+    .mode-badge { background: #fff0f0; border: 1px solid #cc0000; color: #cc0000; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <img src="data:image/png;base64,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" alt="DataVox">
+  <div class="global-toolbar">
+    <span class="completion-pill" id="completion-pill">0 of 11 fields complete</span>
+    <button class="btn-outline" onclick="clearAnswers()">Clear All</button>
+    <button class="btn-red" id="print-btn" onclick="window.print()" disabled title="Complete all fields to enable printing">Print / Save PDF</button>
+  </div>
+</div>
+
+<div class="hero">
+  <h1>Cisco VC <span>Configuration Selector</span></h1>
+  <p>This guide helps our team understand your environment and goals so we can recommend the right Cisco VC hardware, operating mode, and licensing for your organization.</p>
+</div>
+
+<div class="nav-tabs">
+  <button class="tab-btn active" onclick="showTab('discovery', this)">Discovery Questions</button>
+  <button class="tab-btn" onclick="showTab('decision', this)">Operating Mode Decision</button>
+  <button class="tab-btn" onclick="showTab('features', this)">Feature Comparison</button>
+  <button class="tab-btn" onclick="showTab('license', this)">Teams License Options</button>
+</div>
+
+<div class="content">
+
+<!-- ═══════════════════ TAB 1: DISCOVERY ═══════════════════ -->
+<div id="tab-discovery" class="section active">
+  <div class="callout">
+    <strong>How to use this section:</strong> Work through all three question groups with your DataVox representative. Your answers determine the recommended operating mode and licensing path.
+  </div>
+
+  <div class="disc-group">
+    <div class="disc-group-title">1.1 — Meeting Platform &amp; Infrastructure</div>
+    <table class="disc-table">
+      <thead><tr><th class="col-q">Question</th><th class="col-a">Notes / Answer</th></tr></thead>
+      <tbody>
+        <tr><td><div class="q-text">What is your organization's primary meeting platform today?</div><div class="q-hint">Teams / Webex / Zoom / other</div></td>
+            <td><select class="ans-select req-field" id="q1" onchange="checkCompletion()"><option value="">— Select —</option><option>Microsoft Teams</option><option>Cisco Webex</option><option>Zoom</option><option>Google Meet</option></select></td></tr>
+        <tr><td><div class="q-text">Is your organization currently using Microsoft 365?</div><div class="q-hint">This determines whether Teams integration is straightforward.</div></td>
+            <td><select class="ans-select req-field" id="q2" onchange="checkCompletion()"><option value="">— Select —</option><option>Yes</option><option>No</option></select></td></tr>
+        <tr><td><div class="q-text">Does your organization have an existing Cisco Enterprise Agreement (EA)?</div><div class="q-hint">An EA may already include Control Hub licensing at no additional cost</div></td>
+            <td><select class="ans-select req-field" id="q3" onchange="checkCompletion()"><option value="">— Select —</option><option>Yes — EA in place</option><option>No</option><option>Unknown</option></select></td></tr>
+        <tr><td><div class="q-text">Does your organization currently use Webex Calling or Cisco Call Manager (UCM)?</div><div class="q-hint">Determines the cloud vs. on-premises registration path for the device</div></td>
+            <td><select class="ans-select req-field" id="q4" onchange="checkCompletion()"><option value="">— Select —</option><option>Webex Calling (cloud)</option><option>Cisco UCM (on-premises)</option><option>Neither</option></select></td></tr>
+        <tr><td><div class="q-text">Is this a net-new deployment or a replacement of existing equipment?</div><div class="q-hint">Existing infrastructure may constrain operating mode choices</div></td>
+            <td><select class="ans-select req-field" id="q5" onchange="checkCompletion()"><option value="">— Select —</option><option>Net-new</option><option>Replacement</option><option>Hybrid (some new, some replace)</option></select></td></tr>
+        <tr><td><div class="q-text">Are there other UC platforms in use today (Teams, Zoom, Webex, Google Meet, etc.)?</div><div class="q-hint">Multi-platform environments may favor RoomOS for SIP/H.323 interop flexibility</div></td>
+            <td><textarea class="ans-input req-field" id="q6" placeholder="List platforms…" rows="2" oninput="checkCompletion()"></textarea></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="disc-group">
+    <div class="disc-group-title">1.2 — Device Management &amp; IT Administration</div>
+    <table class="disc-table">
+      <thead><tr><th class="col-q">Question</th><th class="col-a">Notes / Answer</th></tr></thead>
+      <tbody>
+        <tr><td><div class="q-text">Does your organization currently have or want Cisco Control Hub?</div><div class="q-hint">Required for MTR + Control Hub mode; requires a Cisco device license in Control Hub</div></td>
+            <td><select class="ans-select req-field" id="q7" onchange="checkCompletion()"><option value="">— Select —</option><option>Has Control Hub</option><option>Wants Control Hub</option><option>No — prefers Teams Admin Center only</option><option>Unknown</option></select></td></tr>
+        <tr><td><div class="q-text">Does your organization have a Microsoft Teams admin who will manage room devices?</div><div class="q-hint">MTR Standalone is managed entirely from Teams Admin Center — no Cisco portal access</div></td>
+            <td><select class="ans-select req-field" id="q8" onchange="checkCompletion()"><option value="">— Select —</option><option>Yes — dedicated Teams admin</option><option>Shared IT (no dedicated admin)</option><option>No Microsoft admin</option></select></td></tr>
+        <tr><td><div class="q-text">Do you prefer cloud-managed devices or offline/manual software management?</div><div class="q-hint">Cloud management enables remote config, analytics, and automated software updates</div></td>
+            <td><select class="ans-select req-field" id="q9" onchange="checkCompletion()"><option value="">— Select —</option><option>Cloud managed preferred</option><option>Offline</option><option>No preference</option></select></td></tr>
+        <tr><td><div class="q-text">Does your environment require on-premises deployment?</div><div class="q-hint">Air-gapped or compliance-driven networks; only RoomOS supports on-premises Call Manager registration</div></td>
+            <td><select class="ans-select req-field" id="q10" onchange="checkCompletion()"><option value="">— Select —</option><option>Yes — on-premises is required</option><option>No — cloud is acceptable</option><option>Hybrid</option></select></td></tr>
+        <tr><td><div class="q-text">Who in your organization will provision the Microsoft room resource account?</div><div class="q-hint">A room resource account (username, calendar, password) is required for any Teams-mode deployment and must be set up by a Microsoft admin</div></td>
+            <td><textarea class="ans-input req-field" id="q11" placeholder="Name / team responsible…" rows="2" oninput="checkCompletion()"></textarea></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="disc-group">
+    <div class="disc-group-title">1.3 — Room &amp; Experience Requirements</div>
+    <table class="disc-table">
+      <thead><tr><th class="col-q">Question</th><th class="col-a">Notes / Answer</th></tr></thead>
+      <tbody>
+        <tr><td><div class="q-text">How many display screens are planned per room?</div><div class="q-hint">MTR modes support a maximum of dual screens; confirm room layout before specifying</div></td>
+            <td><select class="ans-select req-field" id="q13" onchange="checkCompletion()"><option value="">— Select —</option><option>Single screen</option><option>Dual screens</option><option>Varies by room</option></select></td></tr>
+        <tr><td><div class="q-text">Would you like displays to show digital signage when the room is not in use?</div><div class="q-hint">Digital signage is supported in RoomOS and MTR + Control Hub modes; not available in MTR Standalone</div></td>
+            <td><select class="ans-select req-field" id="q14" onchange="checkCompletion()"><option value="">— Select —</option><option>Yes — required</option><option>Nice to have</option><option>No</option></select></td></tr>
+        <tr><td><div class="q-text">Is room usage analytics or occupancy data important to your organization?</div><div class="q-hint">Workplace analytics require Control Hub enrollment — not available in MTR Standalone</div></td>
+            <td><select class="ans-select req-field" id="q16" onchange="checkCompletion()"><option value="">— Select —</option><option>Yes — required</option><option>Nice to have</option><option>No</option></select></td></tr>
+        <tr><td><div class="q-text">Are custom macros or UI extensions (custom buttons, automated workflows) needed?</div><div class="q-hint">Supported in RoomOS and MTR + Control Hub; not available in MTR Standalone</div></td>
+            <td><select class="ans-select req-field" id="q17" onchange="checkCompletion()"><option value="">— Select —</option><option>Yes — required</option><option>Nice to have</option><option>No</option></select></td></tr>
+        <tr><td><div class="q-text">What wireless sharing method does your organization prefer?</div><div class="q-hint">AirPlay is RoomOS only; Miracast is available in all modes; Teams wireless sharing requires an MTR mode; Webex App sharing requires RoomOS</div></td>
+            <td><select class="ans-select req-field" id="q18" onchange="checkCompletion()"><option value="">— Select —</option><option>Apple AirPlay (RoomOS only)</option><option>Miracast (Windows)</option><option>Microsoft Teams wireless sharing</option><option>Webex App sharing</option><option>No preference</option></select></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════ TAB 2: DECISION ═══════════════════ -->
+<div id="tab-decision" class="section">
+  <div class="mode-selector">
+    <div class="mode-selector-label">Select Operating Mode</div>
+    <div class="mode-cards">
+      <div class="mode-card" id="mode-roomos" onclick="selectMode('roomos')">
+        <div class="mode-card-name">RoomOS</div>
+        <div class="mode-card-desc">Native Webex or multi-platform via SIP/H.323. Full feature set including signage, analytics, and custom controls.</div>
+      </div>
+      <div class="mode-card" id="mode-mtr-hub" onclick="selectMode('mtr-hub')">
+        <div class="mode-card-name">MTR + Control Hub</div>
+        <div class="mode-card-desc">Native Teams experience managed across both Cisco Control Hub and Microsoft Teams Admin Center.</div>
+      </div>
+      <div class="mode-card" id="mode-mtr-standalone" onclick="selectMode('mtr-standalone')">
+        <div class="mode-card-name">MTR Standalone</div>
+        <div class="mode-card-desc">Native Teams experience managed entirely through Microsoft Teams Admin Center. No Cisco device license required.</div>
+      </div>
+    </div>
+    <div class="mode-result" id="mode-result"></div>
+  </div>
+
+  <div class="section-title">Operating Mode Decision Guide</div>
+  <div class="section-sub">Match your organization's scenario to the recommended operating mode. All feature availability flows from this single choice.</div>
+  <div class="callout">
+    <strong>Key principle:</strong> The single most important decision is Operating Mode. Confirming this before finalizing the solution ensures the right features and licensing are included from the start.
+  </div>
+  <table class="decision-table">
+    <thead>
+      <tr>
+        <th style="width:32%">Your Scenario</th>
+        <th style="width:22%">Recommended Mode</th>
+        <th style="width:46%">Key Considerations</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><span class="scenario">Primary platform is Webex</span></td><td><span class="mode-badge">RoomOS</span></td><td>Control Hub + Webex Cloud licensing; full feature set including ThousandEyes, analytics, digital signage, and triple-screen support</td></tr>
+      <tr><td><span class="scenario">Primary platform is Teams; want advanced management &amp; analytics</span></td><td><span class="mode-badge">MTR + Control Hub</span></td><td>Requires Cisco device license + Teams Rooms Pro; unlocks full feature parity across Cisco and Teams admin portals</td></tr>
+      <tr><td><span class="scenario">Primary platform is Teams; IT managed entirely by Microsoft admin</span></td><td><span class="mode-badge">MTR Standalone</span></td><td>Simpler deployment; managed from Teams Admin Center only; no Cisco device license needed; fewer advanced features (no signage, no macros, no analytics)</td></tr>
+      <tr><td><span class="scenario">Multi-platform environment (Teams + Zoom + Webex)</span></td><td><span class="mode-badge">RoomOS + VIMT/CVI</span></td><td>Most flexible; supports SIP/H.323 standards; requires a CVI partner (e.g. Pexip) for Teams join; also supports Google Meet via WebRTC</td></tr>
+      <tr><td><span class="scenario">On-premises Call Manager environment</span></td><td><span class="mode-badge">RoomOS On-Premises</span></td><td>Only RoomOS supports on-premises deployment; both MTR modes require cloud registration; confirm UCM version compatibility</td></tr>
+    </tbody>
+  </table>
+  <div class="callout" style="margin-top:16px"><strong>Licensing note:</strong> MTR + Control Hub requires both a Cisco device license and a Microsoft Teams Rooms license (Basic = free; Pro = ~$40/device/month). RoomOS requires Webex device licensing through Control Hub. If your organization has a Cisco EA, confirm whether Control Hub licensing is already included.</div>
+</div>
+
+<!-- ═══════════════════ TAB 3: FEATURES ═══════════════════ -->
+<div id="tab-features" class="section">
+  <div class="section-title">Feature Availability by Operating Mode</div>
+  <div class="section-sub">This table shows which capabilities are available depending on how your Cisco VC device is configured.</div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot yes"></div>Fully available</div>
+    <div class="legend-item"><div class="legend-dot part"></div>Partial or conditional</div>
+    <div class="legend-item"><div class="legend-dot no"></div>Not available</div>
+  </div>
+  <div class="matrix-wrapper">
+    <table class="matrix-table" id="feature-matrix">
+      <thead>
+        <tr>
+          <th style="width:42%; text-align:left">Capability</th>
+          <th id="mh-roomos" style="width:19%">RoomOS</th>
+          <th id="mh-mtr-hub" style="width:19%" class="col-active">MTR + Control Hub</th>
+          <th id="mh-mtr-standalone" style="width:20%">MTR Standalone</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td colspan="4" class="feat-group">Platform Compatibility</td></tr>
+        <tr><td class="feat-name">Native Microsoft Teams meeting experience</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">Native Webex meeting experience</td><td class="cell-yes">&#x2713;</td><td class="cell-part">One-button join only</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">Join Teams meetings (VIMT / Direct Guest Join)</td><td class="cell-yes">&#x2713;</td><td class="cell-na">N/A</td><td class="cell-na">N/A</td></tr>
+        <tr><td class="feat-name">Google Meet (WebRTC)</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">Zoom Meetings</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">Standards-based SIP / H.323 dialing</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td colspan="4" class="feat-group">Display &amp; Content Sharing</td></tr>
+        <tr><td class="feat-name">Digital signage when room is idle</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">Dual screen support</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td colspan="4" class="feat-group">Camera &amp; Audio Intelligence</td></tr>
+        <tr><td class="feat-name">AI noise removal</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">Frames camera mode</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">Multi-camera support</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">Presenter / speaker tracking (requires PTZ camera)</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">People Focus intelligent layout composition</td><td class="cell-yes">&#x2713;</td><td class="cell-part">Webex meetings only</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td colspan="4" class="feat-group">Wireless Sharing</td></tr>
+        <tr><td class="feat-name">Apple AirPlay</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">Miracast (Windows)</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">Microsoft Teams wireless sharing</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">Webex App wireless sharing</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td colspan="4" class="feat-group">Management, Analytics &amp; Customization</td></tr>
+        <tr><td class="feat-name">Centralized cloud device management</td><td class="cell-part">Control Hub</td><td class="cell-yes">Both portals</td><td class="cell-part">Teams Admin only</td></tr>
+        <tr><td class="feat-name">Room usage &amp; occupancy analytics</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">Cisco ThousandEyes network diagnostics</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">Custom controls, macros &amp; UI extensions</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">On-premises deployment option</td><td class="cell-yes">&#x2713;</td><td class="cell-no">&#x2715;</td><td class="cell-no">&#x2715;</td></tr>
+        <tr><td class="feat-name">Room booking via touch panel</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+        <tr><td class="feat-name">USB passthrough</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════ TAB 4: LICENSE ═══════════════════ -->
+<div id="tab-license" class="section">
+  <div class="section-title">Microsoft Teams Rooms — License Comparison</div>
+  <div class="section-sub">If your organization runs Microsoft Teams, a Teams Rooms license is required per device. Teams Rooms Pro (~$40/device/month) is recommended for most deployments.</div>
+  <div class="callout">
+    <strong>Recommendation:</strong> Teams Rooms Pro is the right choice for most organizations. AI noise suppression, multi-camera support, remote management, and analytics are features customers expect from a modern room system — all require Pro.
+  </div>
+  <table class="license-table">
+    <thead>
+      <tr>
+        <th style="width:55%">Feature</th>
+        <th style="width:22.5%; text-align:center">Teams Rooms Basic<br><span style="color:#555; font-size:10px; font-weight:400; text-transform:none">Free</span></th>
+        <th style="width:22.5%; text-align:center" class="pro-col">Teams Rooms Pro<br><span style="color:#ff9999; font-size:10px; font-weight:400; text-transform:none">~$40 / device / month</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="cat-row"><td colspan="3" class="feat-cat">Meeting Join</td></tr>
+      <tr><td>Join Teams meetings (1-touch, proximity, meeting ID)</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Start ad hoc meetings from the room</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Direct Guest Join for Zoom and Webex meetings</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Join meetings across Teams cloud environments</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Room check-in with Teams Panel</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Coordinated meeting</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr class="cat-row"><td colspan="3" class="feat-cat">Meeting Engagement</td></tr>
+      <tr><td>Teams video gallery with multiple layout options</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>In-meeting chat</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Front Row layout</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Together Mode</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Large gallery (up to 50 videos)</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Dual screen support</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr class="cat-row"><td colspan="3" class="feat-cat">Intelligent Audio &amp; Video</td></tr>
+      <tr><td>AI noise suppression</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Speaker identification</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Multi-camera support</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Panoramic room view</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>People counting / occupancy detection</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr class="cat-row"><td colspan="3" class="feat-cat">Calling</td></tr>
+      <tr><td>Peer-to-peer and group calls</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Microsoft 365 Phone System (PSTN calling)</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>End-to-end call encryption</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr class="cat-row"><td colspan="3" class="feat-cat">Security &amp; Compliance</td></tr>
+      <tr><td>Secure operating system &amp; Secure Boot</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Microsoft Entra Conditional Access policies</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr class="cat-row"><td colspan="3" class="feat-cat">Device Management</td></tr>
+      <tr><td>Pro Management Portal enrollment &amp; inventory</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Automatic software updates</td><td class="cell-yes">&#x2713;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Remote device configuration</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Peripheral health management</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Device history and activity</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>ITSM integration (ServiceNow, etc.)</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Custom health alerts</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+      <tr><td>Device analytics</td><td class="cell-no">&#x2715;</td><td class="cell-yes">&#x2713;</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</div><!-- /content -->
+
+<script>
+const TOTAL_FIELDS = 11; // 10 discovery selects + 1 free text (q6 or q11, whichever is used) + operating mode
+// Required select IDs
+const SELECT_IDS = ['q1','q2','q3','q4','q5','q7','q8','q9','q10','q13','q14','q16','q17','q18'];
+// Required textarea IDs (at least one character)
+const TEXT_IDS = ['q6','q11'];
+
+const modeInfo = {
+  'roomos': {
+    title: 'RoomOS selected',
+    body: 'Native Webex experience with full feature access — digital signage, custom macros, room analytics, Apple AirPlay, ThousandEyes diagnostics, and on-premises deployment support. Requires Webex device licensing through Control Hub. Use VIMT/CVI (e.g. Pexip) to join Microsoft Teams meetings.'
+  },
+  'mtr-hub': {
+    title: 'MTR + Control Hub selected',
+    body: 'Native Microsoft Teams experience managed across both Cisco Control Hub and Microsoft Teams Admin Center. Requires a Cisco device license plus a Teams Rooms license (Basic or Pro). Unlocks analytics, digital signage, and custom controls alongside the full Teams meeting experience.'
+  },
+  'mtr-standalone': {
+    title: 'MTR Standalone selected',
+    body: 'Native Microsoft Teams experience managed entirely through Microsoft Teams Admin Center — no Cisco device license required. Simplest deployment path. Note: digital signage, custom macros, room analytics, AirPlay, and ThousandEyes diagnostics are not available in this mode.'
+  }
+};
+
+const colMap = { 'roomos': 1, 'mtr-hub': 2, 'mtr-standalone': 3 };
+let currentMode = null;
+
+function countCompleted() {
+  let done = 0;
+  SELECT_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.value !== '') done++;
+  });
+  TEXT_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.value.trim() !== '') done++;
+  });
+  if (currentMode) done++;
+  return done;
+}
+
+function totalRequired() {
+  return SELECT_IDS.length + TEXT_IDS.length + 1; // +1 for operating mode
+}
+
+function checkCompletion() {
+  const done = countCompleted();
+  const total = totalRequired();
+  const pill = document.getElementById('completion-pill');
+  const btn = document.getElementById('print-btn');
+
+  pill.textContent = done + ' of ' + total + ' fields complete';
+
+  if (done >= total) {
+    pill.classList.add('ready');
+    pill.textContent = 'Ready to print';
+    btn.disabled = false;
+    btn.title = '';
+  } else {
+    pill.classList.remove('ready');
+    btn.disabled = true;
+    btn.title = 'Complete all fields to enable printing';
+  }
+}
+
+function selectMode(mode) {
+  document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('mode-' + mode).classList.add('selected');
+  const result = document.getElementById('mode-result');
+  const info = modeInfo[mode];
+  result.innerHTML = '<div class="mode-result-title">' + info.title + '</div><div class="mode-result-body">' + info.body + '</div>';
+  result.classList.add('visible');
+  currentMode = mode;
+  highlightMatrixColumn(colMap[mode]);
+  checkCompletion();
+}
+
+function highlightMatrixColumn(col) {
+  const table = document.getElementById('feature-matrix');
+  if (!table) return;
+  table.querySelectorAll('th, td').forEach(cell => cell.classList.remove('hl'));
+  const headers = table.querySelectorAll('thead th');
+  if (headers[col]) headers[col].classList.add('hl');
+  table.querySelectorAll('tbody tr').forEach(row => {
+    const cells = row.querySelectorAll('td');
+    if (cells.length > col) cells[col].classList.add('hl');
+  });
+}
+
+function showTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'features' && currentMode) highlightMatrixColumn(colMap[currentMode]);
+}
+
+function clearAnswers() {
+  SELECT_IDS.concat(TEXT_IDS).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.tagName === 'SELECT') el.selectedIndex = 0;
+    else el.value = '';
+  });
+  document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('mode-result').classList.remove('visible');
+  currentMode = null;
+  const table = document.getElementById('feature-matrix');
+  if (table) table.querySelectorAll('th, td').forEach(cell => cell.classList.remove('hl'));
+  checkCompletion();
+}
+
+// Init on load
+checkCompletion();
+</script>
+</body>
+</html>
